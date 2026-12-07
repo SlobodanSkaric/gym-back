@@ -1,8 +1,8 @@
 # ForgeGym
 
-Laravel **monolit** za upravljanje teretanom: članovi, treneri i administratori.
+Laravel **monolith** for gym management: members, coaches, and administrators.
 
-UI je Blade + Tailwind CSS. Autentifikacija je session-based (multi-guard). Baza je **PostgreSQL**.
+UI is Blade + Tailwind CSS. Auth is session-based (multi-guard). Database is **PostgreSQL**.
 
 ## Stack
 
@@ -15,21 +15,21 @@ UI je Blade + Tailwind CSS. Autentifikacija je session-based (multi-guard). Baza
 
 ## Features
 
-- Javna landing stranica
-- Login / registracija (član ili trener)
-- Dashboard po ulozi
-- Članovi, treneri, administratori, trenažni programi
-- Plaćanje članarine koje aktivira status člana
+- Public landing page
+- Login / register (member or coach)
+- Role-aware dashboard
+- Members, coaches, admins, training programs
+- Membership payment that activates member status
 
 ## Setup
 
 ```bash
-composer install --ignore-platform-reqs   # ako je PHP > 8.3
+composer install --ignore-platform-reqs   # if PHP > 8.3
 cp .env.example .env
 php artisan key:generate
 ```
 
-Podesi PostgreSQL u `.env` (`DB_CONNECTION=pgsql`, host, port, baza, user, password), zatim:
+Configure PostgreSQL in `.env` (`DB_CONNECTION=pgsql`, host, port, database, user, password), then:
 
 ```bash
 npm install
@@ -38,9 +38,9 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-Otvori `http://127.0.0.1:8000`.
+Open `http://127.0.0.1:8000`.
 
-## Demo nalozi
+## Demo accounts
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Otvori `http://127.0.0.1:8000`.
 | Coach | `coach@forge.gym` | `password` |
 | Member | `user@forge.gym` | `password` |
 
-Član počinje kao neaktivan — posle logina koristi **Članarina** da aktivira nalog.
+Member starts inactive — after login use **Membership** to activate the account.
 
 ## Dev assets
 
@@ -58,5 +58,5 @@ npm run dev
 
 ## Notes
 
-- Istorijska imena tabela su zadržana (`admistrator`, `coach`, `payment`).
-- Aplikacija radi preko `routes/web.php` (Blade monolit, bez API klijenta).
+- Historical table names are kept (`admistrator`, `coach`, `payment`).
+- The app runs via `routes/web.php` (Blade monolith, no API client).
