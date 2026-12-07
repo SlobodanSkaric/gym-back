@@ -1,5 +1,8 @@
 <?php
 
+// Laravel 9 + PHP 8.4: deprecation noise breaks cookies/CSRF if echoed into responses.
+error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
+
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 

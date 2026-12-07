@@ -3,94 +3,58 @@
 namespace App\Http\Controllers;
 
 use App\Models\TrainingProgram;
-use http\Env\Response;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class TreningProgramController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function index()
+    public function index(): View
     {
-        if(!\Auth::user()){
-            return \response()->json(["message" => "Not correct credencial"], 401);
-        }
+        $programs = TrainingProgram::withCount('users')->latest('id')->paginate(12);
 
-        $treningProgram = TrainingProgram::all();
-
-        if(count($treningProgram) == 0){
-            return \response()->json(["message" => "Trening program collection is empty"]);
-        }
-
-        return \response()->json(["trening_program" => $treningProgram], 200);
+        return view('programs.index', compact('programs'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create()
+    public function create(): View
     {
-        //
+        $this->authorize('create', TrainingProgram::class);
+        return view('programs.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        //
+       $this->authorize('create', TrainingProgram::class);
+
+        $data = $request->validate([
+            'program_name' => ['required', 'string', 'min:2', 'max:255'],
+            'trening_weight' => ['required', 'string', 'max:255'],
+        ]);
+
+        TrainingProgram::create($data);
+
+        return redirect()
+            ->route('programs.index')
+            ->with('success', 'Trening program je dodat.');
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)
+    public function show(TrainingProgram $program): View
     {
-        //
+        $this->authorize('view', $program);
+
+        $program->load(['users' => fn ($q) => $q->take(20)]);
+
+        return view('programs.show', compact('program'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id)
+    public function destroy(TrainingProgram $program): RedirectResponse
     {
-        //
-    }
+        $this->authorize('delete', $program);
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id)
-    {
-        //
-    }
+        $program->delete();
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        //
+        return redirect()
+            ->route('programs.index')
+            ->with('success', 'Program je obrisan.');
     }
 }

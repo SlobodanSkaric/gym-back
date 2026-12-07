@@ -15,11 +15,10 @@ return new class extends Migration
     {
         Schema::create('payment', function (Blueprint $table) {
             $table->id();
-            $table->integer("count");
-            $table->unsignedBigInteger("user_id");
-            $table->timestamp("payment_at")->default(DB::raw("CURRENT_TIMESTAMP"));
-            $table->timestamps(false);
-            $table->foreign("user_id")->references("id")->on("users")->onDelete("cascade");
+            $table->integer('count');
+            $table->unsignedBigInteger('user_id');
+            $table->timestamp('payment_at')->useCurrent();
+            $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');
         });
     }
 

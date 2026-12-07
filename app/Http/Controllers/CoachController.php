@@ -2,132 +2,74 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\Coach\CoacheUpdateRequest;
-use App\Http\Requests\Coach\CoachRegisterRequest;
 use App\Models\Coach;
-use http\Env\Response;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use App\Support\AuthActor;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class CoachController extends Controller
-{//TODO implement check auth user
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function index()
+{
+    public function index(): View
     {
-        if(!\Auth::user()){
-            return \response()->json(["message" => "Coach is not auth"]);
-        }
-        $coach = Coach::with("users")->get();
+        $coaches = Coach::withCount('users')->latest()->paginate(12);
 
-        return response()->json(["coach" => $coach]);
+        return view('coaches.index', compact('coaches'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(CoachRegisterRequest $request):\Illuminate\Http\Response
+    public function show(Coach $coach): View
     {
-        $coachRegistrationData = $request->validated();
+        $this->authorize('view', $coach);
 
-        $createdCoach = Coach::create([
-           "name"       => $coachRegistrationData["name"],
-           "lastname"   => $coachRegistrationData["lastname"],
-           "email"      => $coachRegistrationData["email"],
-            "password"  => bcrypt($coachRegistrationData["password"])
+        $coach->load(['users' => fn ($q) => $q->latest()->take(20)]);
+
+        return view('coaches.show', compact('coach'));
+    }
+
+    public function edit(Coach $coach): View
+    {
+        $this->authorize('update', $coach);
+
+        return view('coaches.edit', compact('coach'));
+    }
+
+    public function update(Request $request, Coach $coach): RedirectResponse
+    {
+       $this->authorize('update', $coach);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'lastname' => ['required', 'string', 'min:2', 'max:255'],
+            'email' => ['required', 'email', 'unique:coach,email,' . $coach->id],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'status' => ['nullable', 'integer', 'in:0,1'],
         ]);
 
-        $coachToken = $createdCoach->createToken("main_cocah_token")->plainTextToken;
+        if (! empty($data['password'])) {
+            $data['password'] = bcrypt($data['password']);
+        } else {
+            unset($data['password']);
+        }
 
-        return response([
-           "coach" => [
-               "name"       => $createdCoach["name"],
-               "lastname"   => $createdCoach["lastname"],
-               "email"      => $createdCoach["email"]
-           ],
-           "token" =>  $coachToken
-        ]);
+        if (! AuthActor::checkAny('admin')) {
+            unset($data['status']);
+        }
+
+        $coach->update($data);
+
+        return redirect()
+            ->route('coaches.show', $coach)
+            ->with('success', 'Profil trenera je ažuriran.');
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function show(Request $request, $id)
+    public function destroy(Coach $coach): RedirectResponse
     {
-        if(\Auth::user()->id != $id){
-            return \response()->json(["message" => "Is not action supported"]);
-        }
-        try {
-            $coach = Coach::where("id", $id)->with("users")->get();
+       $this->authorize('delete', $coach);
 
-            $role = $this->separatedRole($request);
+        $coach->update(['status' => 0]);
 
-            if($role != "coach"){
-                return response()->json(["message" => "Role is not valid"]);
-            }
-
-            return response()->json(["coach" => $coach]);
-
-        }catch (ModelNotFoundException $e){
-            return response()->json(["message" => "Coach is not found"]);
-        }
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function update(CoacheUpdateRequest $request, $id)
-    {
-        if(\Auth::user()->id != $id){
-            return \response()->json(["message" => "Is not action supported"]);
-        }
-        $valiidate = $request->validated();
-        $role = $this->separatedRole($request);
-
-        if($role != "coach"){
-            return response()->json(["message" => "Bed role"]);
-        }
-
-        $updateCoach = Coach::where("id", $id)->update($valiidate);
-
-        if(!$updateCoach){
-            return response()->json(["message" => "Update is not success"]);
-        }
-
-        return response()->json(["message" => "Update is succes"]);
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id)
-    {
-        /*TODO implent status in db and then implement delte coach*/
-    }
-
-    private function separatedRole($req){
-        $getUserToken = $req->user()->tokens->first();
-        $abilities = $getUserToken->abilities;
-        $roleAbilities = $abilities[0];
-        $roleSplit = strpos($roleAbilities, ":") + 1;
-        $role = substr($roleAbilities, $roleSplit);
-
-        return $role;
-    }
+        return redirect()
+            ->route('coaches.index')
+            ->with('success', 'Trener je deaktiviran.');
+    }   
 }

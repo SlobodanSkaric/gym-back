@@ -43,7 +43,9 @@ class User extends Authenticatable
 
     protected  $table = "users";
 
-    protected $fillable = ["name", "lastname", "email", "password", "coach_id"];
+    protected $fillable = ['name', 'lastname', 'email', 'password', 'coach_id', 'status'];
+
+    protected $hidden = ['password', 'remember_token'];
 
 
     public function coach(): \Illuminate\Database\Eloquent\Relations\BelongsTo

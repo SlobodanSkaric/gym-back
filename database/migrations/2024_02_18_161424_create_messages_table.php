@@ -19,7 +19,7 @@ return new class extends Migration
             $table->unsignedBigInteger("user_id");
             $table->unsignedBigInteger("coach_id");
             $table->longText("message_text");
-            $table->timestamp("message_time")->default(DB::raw("CURRENT_TIMESTAMP"));
+            $table->timestamp('message_time')->useCurrent();
             $table->timestamps();
 
             $table->foreign("user_id")->references("id")->on("users")->onDelete("cascade");

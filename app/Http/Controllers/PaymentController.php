@@ -2,75 +2,60 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\Payment\PaymentRequest;
-use App\Http\Resources\User\UserGetResource;
 use App\Models\Payment;
 use App\Models\User;
+use App\Support\AuthActor;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Mockery\Exception;
+use Illuminate\View\View;
 
 class PaymentController extends Controller
 {
-    public function index()
+    public function create(): View|RedirectResponse
     {
-        var_dump("this is index");
+        $this->authorize('create', Payment::class);
+        /** @var User $user */
+        $user = AuthActor::user();
+
+        if ($user->status) {
+            return redirect()
+                ->route('dashboard')
+                ->with('success', 'Članarina je već aktivna.');
+        }
+
+        return view('payments.create', compact('user'));
     }
 
-    public function add(PaymentRequest $request, $id)
+    public function store(Request $request): RedirectResponse
     {
-        if(!is_numeric($id) || intval($id) != $id){
-            return response()->json(["message", "Id is not valid format"]);
+        $this->authorize('create', Payment::class);
+
+        /** @var User $user */
+        $user = AuthActor::user();
+
+        if ($user->status) {
+            return redirect()
+                ->route('dashboard')
+                ->with('success', 'Članarina je već aktivna.');
         }
 
-        if(\Auth::user()->id != $id){
-            return response()->json(["message" => "You are not athorizate for this action"]);
-        }
+        $data = $request->validate([
+            'count' => ['required', 'integer', 'min:1'],
+        ]);
 
-        $paymentDataCount = $request->validated();
+        DB::transaction(function () use ($user, $data) {
+            Payment::create([
+                'count' => $data['count'],
+                'user_id' => $user->id,
+                'payment_at' => now(),
+            ]);
 
-        if(!$paymentDataCount){
-            return response()->json(["message", "Not valid data"]);
-        }
+            $user->update(['status' => 1]);
+        });
 
-        $role = $this->separatedRole(\request());
-
-        if($role != "user"){
-            return response()->json(["message", "You are not authorizet"]);
-        }
-
-        $checkStatus = \Auth::user();
-
-        if($checkStatus->status){
-            return response()->json(["message" => "Your status is active"]);
-        }
-
-        try{
-            DB::transaction(function() use ($id, $paymentDataCount) {
-                Payment::create([
-                    "count"     => $paymentDataCount["count"],
-                    "user_id"   => $id
-                ]);
-
-                User::where("id", $id)->update(["status" => 1]);
-
-            });
-        }catch (Exception $e){
-            return response()->json(["message" => "Transactio is not complited"]);
-        }
-
-        $user = User::with("coach")->find($id);
-
-        return new UserGetResource($user);
-    }
-
-    private function separatedRole($req){
-        $getUserToken = $req->user()->tokens->first();
-        $abilities = $getUserToken->abilities;
-        $roleAbilities = $abilities[0];
-        $roleSplit = strpos($roleAbilities, ":") +1;
-        $role = substr($roleAbilities, $roleSplit);
-
-        return $role;
+        return redirect()
+            ->route('dashboard')
+            ->with('success', 'Uplata je evidentirana. Članarina je aktivna.');
     }
 }

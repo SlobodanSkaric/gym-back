@@ -11,7 +11,13 @@ class Payment extends Model
 {
     use HasFactory, HasApiTokens, Notifiable;
 
-    protected $table = "payment";
+    protected $table = 'payment';
 
-    protected $fillable = ["count", "user_id","payment_at"];
+    public $timestamps = false;
+
+    protected $fillable = ['count', 'user_id', 'payment_at'];
+
+    protected $casts = [
+        'payment_at' => 'datetime',
+    ];
 }

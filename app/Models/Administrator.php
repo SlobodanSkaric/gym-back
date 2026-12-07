@@ -38,7 +38,9 @@ class Administrator extends Authenticatable
 
     protected $table = "admistrator";
 
-    protected $fillable = ["name", "lastname", "email", "password"];
+    protected $fillable = ['name', 'lastname', 'email', 'password', 'status'];
+
+    protected $hidden = ['password', 'remember_token'];
 
     public function hesAnyRole(...$roles){
         $token = $this->tokens()->first();

@@ -2,41 +2,18 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AuthActor;
 use Closure;
 use Illuminate\Http\Request;
 
 class CheckRole
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure(\Illuminate\Http\Request): (\Illuminate\Http\Response|\Illuminate\Http\RedirectResponse)  $next
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function handle($request, Closure $next, ...$roles)
+    public function handle(Request $request, Closure $next, ...$roles)
     {
-
-        $token = $request->user()->tokens->first();
-
-        if (!$token || !$this->userHasAnyRole($token, ...$roles)) {
-
-            return response()->json(["message" => "Unatohorized user on this route"]);
+        if (! AuthActor::checkAny(...$roles)) {
+            abort(403, 'Nemate dozvolu za ovu akciju.');
         }
 
         return $next($request);
     }
-
-    protected function userHasAnyRole($token, ...$roles)
-    {
-        $abilities = $token->abilities;
-
-        foreach ($roles as $role) {
-            if (in_array("role:$role", $abilities)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
 }

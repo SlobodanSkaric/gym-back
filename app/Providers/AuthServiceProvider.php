@@ -15,7 +15,11 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        // 'App\Models\Model' => 'App\Policies\ModelPolicy',
+        \App\Models\User::class => \App\Policies\UserPolicy::class,
+        \App\Models\Coach::class => \App\Policies\CoachPolicy::class,
+        \App\Models\Administrator::class => \App\Policies\AdministratorPolicy::class,
+        \App\Models\TrainingProgram::class => \App\Policies\TreningProgramPolicy::class,
+        \App\Models\Payment::class => \App\Policies\PaymentPolicy::class,
     ];
 
     /**
@@ -25,7 +29,7 @@ class AuthServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-       // $this->registerPolicies();
+        $this->registerPolicies();
         $this->app->bind(LoginRequestInterface::class, UserLoginRequest::class);
         //$this->app->bind(LoginRequestInterface::class, AdminLoginRequest::class);
         //$this->app->bind(LoginRequestInterface::class, CoachLoginRequest::class);
