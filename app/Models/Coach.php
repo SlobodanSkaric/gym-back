@@ -36,13 +36,11 @@ class Coach extends Authenticatable
 {
     use HasFactory, HasApiTokens, Notifiable;
 
-    /**
-     * @var \Illuminate\Support\HigherOrderCollectionProxy|mixed
-     */
-    public mixed $users;
-    protected $table = "coach";
+    protected $table = 'coach';
 
-    protected $fillable = ["name", "lastname", "email", "password"];
+    protected $fillable = ['name', 'lastname', 'email', 'password', 'status'];
+
+    protected $hidden = ['password', 'remember_token'];
 
     public function users(): \Illuminate\Database\Eloquent\Relations\HasMany
     {

@@ -2,156 +2,90 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\User\UserRegisterRequest;
-use App\Http\Requests\UserUpdateRequest;
-use App\Http\Requests\User\UserDeleteRequest;
-use App\Http\Resources\User\UserGetResource;
-use App\Models\TrainingProgram;
+use App\Models\Coach;
 use App\Models\User;
-use http\Env\Response;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+use App\Support\AuthActor;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class UserController extends Controller
-{//TODO implement check auth user
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function index(): \Illuminate\Http\JsonResponse
+{
+    public function index(): View
     {
-        if(!\Auth::user()){
-            return response()->json(["message" => "User is not auth"]);
-        }
-        $users = User::where("status", "=", 1)->with("coach")->get();
+        $this->authorize('viewAny', User::class);
 
-        if(count($users) == 0){
-            return response()->json(["message" => "No users in databse"]);
+        $query = User::with('coach')->latest();
+
+        if (AuthActor::role() === 'coach') {
+            $query->where('coach_id', AuthActor::user()->id);
         }
-        return response()->json(["users" => $users]);
+
+        $users = $query->paginate(12);
+
+        return view('users.index', compact('users'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(UserRegisterRequest $request): \Illuminate\Http\Response
+    public function show(User $user): View
     {
-        $userRegistrationData = $request->validated();
+        $this->authorize('view', $user);
 
-        $createdUser = User::create([
-            "name"     => $userRegistrationData["name"],
-            "lastname" => $userRegistrationData["lastname"],
-            "email"    => $userRegistrationData["email"],
-            "password" => bcrypt($userRegistrationData["password"])
+        $user->load(['coach', 'training_programs']);
+
+        return view('users.show', compact('user'));
+    }
+
+    public function edit(User $user): View
+    {
+        $this->authorize('update', $user);
+
+        $coaches = Coach::orderBy('name')->get();
+
+        return view('users.edit', compact('user', 'coaches'));
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $this->authorize('update', $user);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'lastname' => ['required', 'string', 'min:2', 'max:255'],
+            'email' => ['required', 'email', 'unique:users,email,' . $user->id],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'coach_id' => ['nullable', 'exists:coach,id'],
+            'status' => ['nullable', 'integer', 'in:0,1'],
         ]);
 
-        $userToken = $createdUser->createToken("main_user_toke")->plainTextToken;
+        if (! empty($data['password'])) {
+            $data['password'] = bcrypt($data['password']);
+        } else {
+            unset($data['password']);
+        }
 
-        return response([
-           "user"   => [
-               "usr_id"     => $createdUser["id"] ,
-               "name"       => $createdUser["name"],
-               "lastname"   => $createdUser["lastname"],
-               "email"      => $createdUser["email"]
-           ],
-            "token" => $userToken
-        ]);
+        if (! AuthActor::checkAny('admin')) {
+            unset($data['coach_id']);
+        }
 
+        if (! AuthActor::checkAny('admin', 'coach')) {
+            unset($data['status']);
+        }
+
+        $user->update($data);
+
+        return redirect()
+            ->route('users.show', $user)
+            ->with('success', 'Profil je ažuriran.');
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function show(Request $request, $id)
+    public function destroy(User $user): RedirectResponse
     {
-        if(\Auth::user()->id != $id){
-            return response()->json(["message" => "Is no action supproted"]);
-        }
-        try{
-            //$user = User::findOrFail($id);
-            //$user->coach;
-            $user = User::with("coach")->find($id);
+        $this->authorize('delete', $user);
 
-            $role = $this->separatedRole($request);
+        $user->update(['status' => 0]);
 
-            if($role != "user"){
-                return \response()->json(["message" => "Role is not corect"]);
-            }
-            return new UserGetResource($user);
-
-        }catch (ModelNotFoundException $e){
-            return  \response()->json(["message" => "User not found"]);
-        }
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function update(UserUpdateRequest $request, $id)
-    {
-        if(\Auth::user()->id != $id){
-            return response()->json(["message" => "Is no action supproted"]);
-        }
-
-        $request->validated();
-        $role = $this->separatedRole($request);
-
-        if($role != "user"){
-            return \response()->json(["message" => "Role is not corect"]);
-        }
-
-        try {
-             User::where("id", $id)->update(["status" => $request["status"]]);
-
-            return \response()->json(["message" => "Update success"]);
-        }catch (\Exception $e){
-            return \response()->json(["message" => "Update not success"]);
-        }
-
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
-     */
-    public function destroy(UserDeleteRequest $request, $id)
-    {
-        if(\Auth::user()->id != $id){
-            return response()->json(["message" => "Is no action supproted"]);
-        }
-
-        $request->validated();
-
-        try {
-            User::where("id", $id)->update(["status" => 0]);
-
-            return response()->json(["message" => "Delete is success"]);
-        }catch (\Exception $e){
-            return response()->json(["message" => "Delete is not success"]);
-        }
-
-    }
-
-    private function separatedRole($req){
-        $getUserToken = $req->user()->tokens->first();
-        $abilities = $getUserToken->abilities;
-        $roleAbilities = $abilities[0];
-        $roleSplit = strpos($roleAbilities, ":") +1;
-        $role = substr($roleAbilities, $roleSplit);
-
-        return $role;
+        return redirect()
+            ->route('users.index')
+            ->with('success', 'Član je deaktiviran.');
     }
 }

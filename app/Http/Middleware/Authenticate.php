@@ -2,16 +2,24 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\AuthActor;
 use Illuminate\Auth\Middleware\Authenticate as Middleware;
 
 class Authenticate extends Middleware
 {
-    /**
-     * Get the path the user should be redirected to when they are not authenticated.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return string|null
-     */
+    protected function authenticate($request, array $guards)
+    {
+        if (empty($guards)) {
+            if (AuthActor::check()) {
+                return;
+            }
+
+            $this->unauthenticated($request, ['web', 'admin', 'coach']);
+        }
+
+        parent::authenticate($request, $guards);
+    }
+
     protected function redirectTo($request)
     {
         if (! $request->expectsJson()) {

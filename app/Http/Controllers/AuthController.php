@@ -2,98 +2,125 @@
 
 namespace App\Http\Controllers;
 
-use App\Contracts\LoginRequestInterface;
-use App\Http\Requests\User\UserLoginRequest;
-use App\Http\Resources\User\UserGetResource;
+use App\Models\Administrator;
+use App\Models\Coach;
 use App\Models\Payment;
 use App\Models\User;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use App\Providers\RouteServiceProvider;
+use App\Support\AuthActor;
 use Carbon\Carbon;
-use function Sodium\add;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function login(LoginRequestInterface $request, $role): JsonResponse
+    public function showLogin(): View
     {
-        $roleValidation = $request->validated();
+        return view('auth.login');
+    }
 
-        $remember = $roleValidation["remember"] ?? false;
-        unset($roleValidation["remember"]);
+    public function showRegister(): View
+    {
+        return view('auth.register');
+    }
 
-        if($role == "user"){
-            return $this->userLogin($roleValidation, $remember);
-        }
-        if($role == "admin"){
-            return $this->adminLogin($roleValidation, $remember);
-        }
-
-        if($role == "coach"){
-            return $this->coachLogin($roleValidation, $remember);
-        }
-
-        return response()->json([
-           "message" => "Bad Role"
+    public function login(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+            'role' => ['required', 'in:user,admin,coach'],
+            'remember' => ['nullable', 'boolean'],
         ]);
+
+        $remember = (bool) ($credentials['remember'] ?? false);
+        $role = $credentials['role'];
+        unset($credentials['role'], $credentials['remember']);
+
+        $guard = match ($role) {
+            'admin' => 'admin',
+            'coach' => 'coach',
+            default => 'web',
+        };
+
+        if (! Auth::guard($guard)->attempt($credentials, $remember)) {
+            return back()
+                ->withInput($request->only('email', 'role'))
+                ->withErrors(['email' => 'Pogrešan email ili lozinka.']);
+        }
+
+        $request->session()->regenerate();
+
+        if ($role === 'user') {
+            $this->expireMembershipIfNeeded(Auth::guard('web')->user());
+        }
+
+        return redirect()->intended(RouteServiceProvider::HOME);
     }
 
-    private function userLogin($parameters, $remember):JsonResponse
+    public function register(Request $request): RedirectResponse
     {
-        if(!\Illuminate\Support\Facades\Auth::attempt($parameters, $remember)){
-            return response()->json([
-                "error" => "Credencial is not corect"
-            ], 422);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'lastname' => ['required', 'string', 'min:2', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'role' => ['required', 'in:user,coach'],
+        ]);
+
+        if ($data['role'] === 'user') {
+            $request->validate(['email' => ['unique:users,email']]);
+
+            $user = User::create([
+                'name' => $data['name'],
+                'lastname' => $data['lastname'],
+                'email' => $data['email'],
+                'password' => bcrypt($data['password']),
+                'status' => 0,
+            ]);
+
+            Auth::guard('web')->login($user);
+        } else {
+            $request->validate(['email' => ['unique:coach,email']]);
+
+            $coach = Coach::create([
+                'name' => $data['name'],
+                'lastname' => $data['lastname'],
+                'email' => $data['email'],
+                'password' => bcrypt($data['password']),
+                'status' => 1,
+            ]);
+
+            Auth::guard('coach')->login($coach);
         }
 
-        $user = Auth::user();
-        $user->tokens()->delete();
-        $token = $user->createToken("user_login_token", ["role:user"])->plainTextToken;
+        $request->session()->regenerate();
 
-        $paymentDataTimeModel = Payment::where("user_id", $user->id)->orderBy("payment_at", "desc")->first();
-        if($paymentDataTimeModel){
-            $paymentDataTime = $paymentDataTimeModel->payment_at;
-
-            $carbonObj = Carbon::parse($paymentDataTime);
-            $carbonAddDay = $carbonObj->addDays(1);
-            $carbonNow = Carbon::now();
-
-            if($carbonNow->gt($carbonAddDay)){
-                User::where("id", Auth::user()->id)->update(["status" => 0]);
-                $user = Auth::user();
-            }
-        }
-
-
-        return response()->json(["token" => $token, new UserGetResource($user) ,"csrf" =>csrf_token()]);
+        return redirect(RouteServiceProvider::HOME)
+            ->with('success', 'Nalog je uspešno kreiran.');
     }
 
-    private function adminLogin($parameters, $remember):JsonResponse
+    public function logout(Request $request): RedirectResponse
     {
-        if(!\Illuminate\Support\Facades\Auth::guard("admin")->attempt($parameters, $remember)){
-            return response()->json([
-                "error" => "Credencial is not corect"
-            ], 422);
-        }
+        AuthActor::logout();
 
-        $admin = Auth::guard("admin")->user();
-        $admin->tokens()->delete();
-        $token = $admin->createToken("admin_login_token",["role:admin"])->plainTextToken;
-
-        return response()->json(["token" => $token, "csrf" => csrf_token()]);
+        return redirect()->route('home')->with('success', 'Uspešno ste se odjavili.');
     }
 
-    private function coachLogin($parameters, $remember):JsonResponse
+    private function expireMembershipIfNeeded(User $user): void
     {
-        if(!\Illuminate\Support\Facades\Auth::guard("coach")->attempt($parameters, $remember)){
-            return response()->json([
-                "error" => "Credencial is not corect"
-            ], 422);
+        $payment = Payment::where('user_id', $user->id)->orderByDesc('payment_at')->first();
+
+        if (! $payment) {
+            return;
         }
 
-        $coach = Auth::guard("coach")->user();
-        $coach->tokens()->delete();
-        $token = $coach->createToken("coach_login_token", ["role:coach"])->plainTextToken;
+        $expiresAt = Carbon::parse($payment->payment_at)->addDays(30);
 
-        return response()->json(["token" => $token, "csrf" => csrf_token()]);
+        if (Carbon::now()->gt($expiresAt)) {
+            $user->update(['status' => 0]);
+        }
     }
 }

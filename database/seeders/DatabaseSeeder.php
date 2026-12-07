@@ -2,32 +2,60 @@
 
 namespace Database\Seeders;
 
-// use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use App\Models\Administrator;
 use App\Models\Coach;
+use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    /**
-     * Seed the application's database.
-     *
-     * @return void
-     */
     public function run()
     {
-        // \App\Models\User::factory(10)->create();
+        $admin = Administrator::create([
+            'name' => 'Admin',
+            'lastname' => 'Forge',
+            'email' => 'admin@forge.gym',
+            'password' => Hash::make('password'),
+            'status' => 1,
+        ]);
 
-        // \App\Models\User::factory()->create([
-        //     'name' => 'Test User',
-        //     'email' => 'test@example.com',
-        // ]);
+        $coach = Coach::create([
+            'name' => 'Marko',
+            'lastname' => 'Trener',
+            'email' => 'coach@forge.gym',
+            'password' => Hash::make('password'),
+            'status' => 1,
+        ]);
 
-        //$this->call(UserSeeder::class);
+        $user = User::create([
+            'name' => 'Ana',
+            'lastname' => 'Član',
+            'email' => 'user@forge.gym',
+            'password' => Hash::make('password'),
+            'status' => 0,
+            'coach_id' => $coach->id,
+        ]);
 
-        User::factory(10)->create();
-        Administrator::factory(10)->create();
-        Coach::factory(10)->create();
+        User::factory(8)->create([
+            'coach_id' => $coach->id,
+            'status' => 1,
+        ]);
+
+        Coach::factory(3)->create(['status' => 1]);
+
+        $programs = [
+            ['program_name' => 'Full Body Starter', 'trening_weight' => 'Beginner'],
+            ['program_name' => 'Hypertrophy Push', 'trening_weight' => 'Intermediate'],
+            ['program_name' => 'Strength Cycle', 'trening_weight' => 'Advanced'],
+            ['program_name' => 'Conditioning Circuit', 'trening_weight' => 'All levels'],
+        ];
+
+        foreach ($programs as $program) {
+            TrainingProgram::create($program);
+        }
+
+        unset($admin, $user);
     }
 }

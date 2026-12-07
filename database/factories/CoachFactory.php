@@ -18,10 +18,11 @@ class CoachFactory extends Factory
     public function definition()
     {
         return [
-            "name"      => fake()->name,
-            "lastname"  => fake()->lastName,
-            "email"     => fake()->unique()->email,
-            "password"  => Hash::make("coachcoach81")
+            'name' => fake()->firstName(),
+            'lastname' => fake()->lastName(),
+            'email' => fake()->unique()->safeEmail(),
+            'password' => Hash::make('password'),
+            'status' => 1,
         ];
     }
 }

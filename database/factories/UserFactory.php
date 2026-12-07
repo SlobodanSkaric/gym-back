@@ -19,11 +19,11 @@ class UserFactory extends Factory
     public function definition()
     {
         return [
-            "name"      => fake()->name,
-            "lastname"  => fake()->lastName,
-            "email"     => fake()->unique()->email,
-            "password"  => Hash::make("useruser81")
-            //'remember_token' => Str::random(10),
+            'name' => fake()->firstName(),
+            'lastname' => fake()->lastName(),
+            'email' => fake()->unique()->safeEmail(),
+            'password' => Hash::make('password'),
+            'status' => 1,
         ];
     }
 
