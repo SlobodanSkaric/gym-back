@@ -7,6 +7,7 @@
         <div class="animate-slide-in">
             <p class="font-display text-4xl font-extrabold sm:text-5xl">Nazad u ritam.</p>
             <p class="mt-4 text-mute">Prijavi se kao član, trener ili administrator — isti ekran, različite uloge.</p>
+            <p class="mt-4 text-mute">Prijavi se kao član, trener ili administrator — isti ekran, različite uloge. Ovo ce sw u nekom trenutku promeniti.</p>
         </div>
 
         <div class="card animate-fade-up p-6 sm:p-8" style="animation-delay:.1s">
